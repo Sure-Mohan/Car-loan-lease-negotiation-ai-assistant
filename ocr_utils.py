@@ -7,7 +7,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import fitz  # PyMuPDF
+import fitz
 import pytesseract
 from PIL import Image, ImageEnhance, ImageOps, UnidentifiedImageError
 
@@ -68,7 +68,6 @@ def _run_ocr(img: Image.Image, settings: Settings) -> str:
     _configure_tesseract(settings)
     processed = _preprocess_for_ocr(img)
     try:
-        # No restrictive char whitelist so $, %, currency marks, quotes, and @ are preserved.
         return pytesseract.image_to_string(processed, config="--oem 3 --psm 3").strip()
     except pytesseract.TesseractNotFoundError as exc:
         raise UnreadableFileError(
@@ -86,7 +85,6 @@ def _extract_pdf(data: bytes, settings: Settings) -> ExtractionResult:
 
     try:
         if doc.is_encrypted:
-            # Try empty password for owner-protected PDFs before giving up.
             if not doc.authenticate(""):
                 raise UnreadableFileError(
                     "This PDF is password-protected. Please unlock it before uploading."
@@ -205,7 +203,6 @@ def _extract_docx(data: bytes) -> ExtractionResult:
 
 
 def _extract_txt(data: bytes) -> ExtractionResult:
-    # Reject obvious binary payloads renamed to .txt
     if b"\x00" in data[:4096]:
         raise UnreadableFileError("Text file appears to contain binary data and cannot be read.")
 

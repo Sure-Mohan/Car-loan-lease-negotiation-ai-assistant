@@ -1,129 +1,88 @@
 # AI Car Lease & Loan Contract Reviewer
 
-Upload a car lease or loan contract (digital PDF, scanned PDF, image, DOCX, or TXT) and receive:
+Upload a car lease or loan contract and get a clear review before you sign:
 
-1. **Key terms** with exact source clauses (`not found` when absent — never guessed): monthly payment, down payment, APR / interest rate, money factor, duration, mileage limit, itemized fees, penalties, early termination, residual value, and secondary details (parties, dates, totals, buyout option).
-2. **Risky clauses & hidden conditions** sorted by severity (`high` / `medium` / `low`), with plain-language reasoning and verbatim quotes, plus automated deterministic fairness checks.
-3. **Plain-language summary** explaining the deal and main watch-outs.
-4. **Negotiation points with copy-ready suggested wording** and a combined email draft.
+- **Key terms** with the exact source quote (`not found` when missing, never guessed)
+- **Risky clauses & hidden conditions** with severity (`high`, `medium`, `low`) and reason
+- **Plain-language summary** of the deal
+- **Negotiation points** with copy-ready wording
 
-> **Disclaimer:** This tool provides AI-generated informational analysis only and is **not legal, financial, or tax advice**. Always verify figures against your signed contract and consult a qualified professional before signing.
+Supports digital PDFs, scanned PDFs (OCR), images (`.png`, `.jpg`, `.jpeg`, `.webp`), `.docx`, and `.txt`.
 
----
-
-## Privacy & Security
-
-- Uploaded contracts are processed **strictly in memory** — no `uploads/` folder and no database storage (`test.db` is not created).
-- Contract text, VINs, and API keys are **never logged**.
-- API responses for `/api/analyze` include `Cache-Control: no-store`.
-- VIN lookup via the public NHTSA vPIC API is **disabled by default** (`ENABLE_VIN_LOOKUP=false`). If you opt in, only the 17-character VIN is sent over HTTPS.
-- API keys live in `.env` (gitignored); copy `.env.example` to get started.
+> **Notice:** This is AI-generated informational analysis only, not legal or financial advice.
 
 ---
 
-## Tech Stack
+## Setup
 
-- **Backend:** FastAPI, Uvicorn, Pydantic v2, `python-dotenv`
-- **Extraction & OCR:** PyMuPDF (`fitz`) for digital PDFs and scanned page rendering (no Poppler required), Tesseract OCR via `pytesseract` + Pillow, `python-docx`
-- **LLM:** Groq API (JSON mode with strict Pydantic schema validation + retry + chunking for long contracts)
-- **Frontend:** Vanilla HTML/CSS/JS served directly from FastAPI (`static/`) — zero extra build step
-
----
-
-## Quick Start (Fresh Clone)
-
-### 1. Clone and create a virtual environment
+### 1. Clone and install dependencies
 
 ```bash
 git clone https://github.com/Sure-Mohan/Car-loan-lease-negotiation-ai-assistant.git
 cd Car-loan-lease-negotiation-ai-assistant
 
 python -m venv .venv
-# Windows (PowerShell):
-.venv\Scripts\Activate.ps1
-# macOS / Linux:
+# Windows
+.venv\Scripts\activate
+# macOS / Linux
 source .venv/bin/activate
-```
 
-### 2. Install Python dependencies
-
-```bash
 pip install -r requirements.txt
 ```
 
-### 3. Install Tesseract OCR (needed only for scanned PDFs and photos)
+### 2. Install Tesseract OCR (only for scanned PDFs and photos)
 
-- **Windows:** Install from [UB Mannheim Tesseract](https://github.com/UB-Mannheim/tesseract/wiki). The app auto-detects `C:\Program Files\Tesseract-OCR\tesseract.exe` or you can set `TESSERACT_CMD` in `.env`.
+- **Windows:** Install from https://github.com/UB-Mannheim/tesseract/wiki
 - **macOS:** `brew install tesseract`
-- **Ubuntu / Debian:** `sudo apt-get install -y tesseract-ocr`
+- **Ubuntu/Debian:** `sudo apt-get install -y tesseract-ocr`
 
-Digital PDFs, DOCX, and TXT files work even without Tesseract installed.
-
-### 4. Configure environment variables
+### 3. Add your Groq API key
 
 ```bash
-# Windows (PowerShell):
-Copy-Item .env.example .env
-# macOS / Linux:
+# Windows
+copy .env.example .env
+# macOS / Linux
 cp .env.example .env
 ```
 
-Edit `.env` and set your `GROQ_API_KEY` (get one from https://console.groq.com/keys). Optional settings (`GROQ_MODEL`, `TESSERACT_CMD`, `MAX_UPLOAD_MB`, `MAX_PDF_PAGES`, `MAX_CONTRACT_CHARS`, `ENABLE_VIN_LOOKUP`) are documented in `.env.example`.
+Open `.env` and set `GROQ_API_KEY` (get a key at https://console.groq.com/keys). `.env` is ignored by Git.
 
-### 5. Run the app
+### 4. Run the app
 
 ```bash
 uvicorn main:app --reload
 ```
 
-Open **http://127.0.0.1:8000** in your browser. Interactive API docs are at **http://127.0.0.1:8000/docs**.
+Open **http://127.0.0.1:8000** in your browser.
 
 ---
 
-## Running Tests
-
-Synthetic sample contracts with **fake personal data** are included under `tests/fixtures/`:
-- `sample_lease.txt` (fake car lease)
-- `sample_loan.txt` (fake car loan)
-- `sample_non_contract.txt` (unrelated document check)
-
-Plus the repository's sample PDFs (`sample1.pdf`, `sample2.pdf`, scanned `sample3.pdf`).
-
-Run the test suite with:
+## Run Tests
 
 ```bash
-pytest
+python -m unittest discover -s tests -v
 ```
 
-(Or without pytest: `python -m unittest discover -s tests`)
+Synthetic sample files with fake personal data are in `tests/fixtures/` (`sample_lease.txt`, `sample_loan.txt`, `sample_non_contract.txt`).
 
 ---
 
-## Project Structure
+## Privacy
 
-```text
-├── main.py              # FastAPI app, /api/health, stateless /api/analyze, UI serving
-├── config.py            # .env loading, limits, Tesseract auto-detection
-├── ocr_utils.py         # In-memory extraction (PyMuPDF + Tesseract OCR + DOCX + TXT)
-├── schemas.py           # Strict Pydantic schemas & "not found" normalization
-├── llm_utils.py         # Groq JSON mode analyzer, retry, chunking
-├── fairness_utils.py    # Deterministic lease/loan checks supplementing LLM risks
-├── vin_utils.py         # Label-aware VIN extraction & optional NHTSA vPIC lookup
-├── static/              # Responsive web UI (index.html, styles.css, app.js)
-├── tests/               # Unit/API tests & synthetic lease/loan/non-contract fixtures
-├── requirements.txt
-├── .env.example
-└── .gitignore
-```
+- Files are processed in memory and never saved to disk or a database.
+- Contract text, VINs, and API keys are never logged.
+- Optional VIN lookup (`ENABLE_VIN_LOOKUP=false` by default) only sends the 17-character VIN.
 
 ---
 
-## API Overview
+## Files
 
-- `GET /` — Web UI
-- `GET /api/health` — Readiness status (API key configured, OCR available, limits, disclaimer)
-- `POST /api/analyze` — Multipart upload (`file`, optional `lookup_vin` form field). Returns validated JSON with `analysis`, `fairness`, `extraction`, `warnings`, optional `vehicle_api_data`, and `disclaimer`.
-  - `400` — Empty, unreadable, encrypted, corrupted, or unsupported file
-  - `413` — File exceeds `MAX_UPLOAD_MB`
-  - `502` — Upstream LLM error or invalid JSON after retry
-  - `503` — `GROQ_API_KEY` missing or rejected
+- `main.py` — FastAPI server (`/`, `/api/health`, `/api/analyze`)
+- `config.py` — `.env` settings and Tesseract detection
+- `ocr_utils.py` — text extraction and OCR
+- `llm_utils.py` — Groq analysis, chunking, retry, and JSON validation
+- `schemas.py` — Pydantic response models
+- `fairness_utils.py` — rule-based fairness checks
+- `vin_utils.py` — VIN extraction and optional NHTSA lookup
+- `static/` — web UI (`index.html`, `styles.css`, `app.js`)
+- `tests/` — tests and sample fixtures

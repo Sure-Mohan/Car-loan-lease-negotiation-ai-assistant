@@ -51,7 +51,6 @@
     non_contract: "Not a Car Contract",
   };
 
-  // DOM refs
   const healthStatus = document.getElementById("health-status");
   const maxMbSpan = document.getElementById("max-mb");
   const dropzone = document.getElementById("dropzone");
@@ -204,14 +203,12 @@
     lastFilename = filename;
     lastNegotiationPoints = analysis.negotiation_points || [];
 
-    // Warnings
     const warningsContainer = document.getElementById("warnings-container");
     warningsContainer.innerHTML = "";
     for (const w of warnings || []) {
       warningsContainer.appendChild(el("div", "alert alert-warn", w));
     }
 
-    // Meta badges
     const metaBadges = document.getElementById("meta-badges");
     metaBadges.innerHTML = "";
     const typeLabel = TYPE_LABELS[analysis.contract_type] || "Vehicle Contract";
@@ -230,7 +227,6 @@
     document.getElementById("result-filename").textContent = filename;
     document.getElementById("plain-summary").textContent = analysis.plain_language_summary;
 
-    // Score box
     const scoreBox = document.getElementById("score-box");
     const scoreNum = document.getElementById("fairness-score");
     const scoreVerdict = document.getElementById("fairness-verdict");
@@ -244,7 +240,6 @@
       scoreBox.classList.add(fairness.verdict.toLowerCase());
     }
 
-    // Key terms
     const coreGrid = document.getElementById("core-terms-grid");
     coreGrid.innerHTML = "";
     for (const [key, label] of CORE_TERMS) {
@@ -257,7 +252,6 @@
       secGrid.appendChild(makeTermCard(label, analysis.key_terms[key]));
     }
 
-    // Fees table
     const feesBlock = document.getElementById("fees-block");
     const feesTbody = document.getElementById("fees-tbody");
     feesTbody.innerHTML = "";
@@ -283,7 +277,6 @@
       feesBlock.classList.add("hidden");
     }
 
-    // Vehicle section
     const vehicleGrid = document.getElementById("vehicle-grid");
     vehicleGrid.innerHTML = "";
     for (const [key, label] of VEHICLE_FIELDS) {
@@ -319,7 +312,6 @@
       vinApiBlock.classList.add("hidden");
     }
 
-    // Risks
     const risksList = document.getElementById("risks-list");
     risksList.innerHTML = "";
     const sortedRisks = [...(analysis.risks || [])].sort(
@@ -348,7 +340,6 @@
       }
     }
 
-    // Automated fairness checks
     const flagsWrap = document.getElementById("fairness-flags-wrap");
     const flagsList = document.getElementById("fairness-flags-list");
     flagsList.innerHTML = "";
@@ -371,7 +362,6 @@
       flagsWrap.classList.add("hidden");
     }
 
-    // Missing critical info
     const missingWrap = document.getElementById("missing-info-wrap");
     const missingList = document.getElementById("missing-info-list");
     missingList.innerHTML = "";
@@ -385,7 +375,6 @@
       missingWrap.classList.add("hidden");
     }
 
-    // Negotiation points
     const negList = document.getElementById("negotiation-list");
     negList.innerHTML = "";
     const sortedNeg = [...lastNegotiationPoints].sort(
@@ -430,7 +419,6 @@
       }
     }
 
-    // Show results
     uploadView.classList.add("hidden");
     resultsView.classList.remove("hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -461,7 +449,6 @@
     }
   }
 
-  // Events
   dropzone.addEventListener("click", () => fileInput.click());
   dropzone.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {

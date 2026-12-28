@@ -44,7 +44,6 @@ def evaluate_fairness(analysis: ContractAnalysis, full_text: str = "") -> Fairne
     term_early = (terms.early_termination.value + " " + terms.early_termination.source_clause).lower()
     penalties_text = (terms.penalties.value + " " + terms.penalties.source_clause).lower()
 
-    # 1. Missing core financial terms
     if terms.monthly_payment.value == NOT_FOUND:
         score -= 10
         flags.append(
@@ -106,7 +105,6 @@ def evaluate_fairness(analysis: ContractAnalysis, full_text: str = "") -> Fairne
             )
         )
 
-    # 2. High interest rate / late interest check
     apr = _parse_percent(terms.interest_rate_or_apr.value)
     if apr is not None and apr >= 12.0:
         score -= 10
@@ -141,7 +139,6 @@ def evaluate_fairness(analysis: ContractAnalysis, full_text: str = "") -> Fairne
             )
         )
 
-    # 3. Payment math consistency check (monthly * months vs total_of_payments)
     monthly = _parse_money(terms.monthly_payment.value)
     total = _parse_money(terms.total_of_payments.value)
     months_match = re.search(r"(\d+)\s*(?:month|mo\b)", terms.duration.value.lower())
@@ -162,7 +159,6 @@ def evaluate_fairness(analysis: ContractAnalysis, full_text: str = "") -> Fairne
                 )
             )
 
-    # 4. Termination & repossession checks
     if "sole discretion" in term_early or "may not terminate" in term_early:
         score -= 12
         flags.append(
@@ -195,7 +191,6 @@ def evaluate_fairness(analysis: ContractAnalysis, full_text: str = "") -> Fairne
                 )
             )
 
-    # 5. Full-document consumer protection checks (fixed from termination_clause-only bug)
     if full_text:
         if "arbitration" in lower_text:
             score -= 5
@@ -225,7 +220,6 @@ def evaluate_fairness(analysis: ContractAnalysis, full_text: str = "") -> Fairne
                 )
             )
 
-    # 6. Incorporate LLM high-severity risk signal lightly so score stays intuitive
     high_llm_risks = sum(1 for r in analysis.risks if r.severity == "high")
     score -= min(15, high_llm_risks * 3)
 

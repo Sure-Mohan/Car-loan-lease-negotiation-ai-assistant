@@ -118,7 +118,6 @@ def split_into_chunks(text: str, max_chars: int, max_chunks: int = MAX_CHUNKS) -
     while start < length and len(chunks) < max_chunks:
         end = min(start + max_chars, length)
         if end < length:
-            # Prefer cutting on a page marker or blank line near the end of the chunk
             for sep in ("\n\n--- Page ", "\n\n", "\n"):
                 cut = text.rfind(sep, start + int(max_chars * 0.6), end)
                 if cut != -1:
@@ -147,7 +146,6 @@ def _merge_analyses(parts: list[ContractAnalysis]) -> ContractAnalysis:
         if base.contract_type in {"unknown", "non_contract"} and part.contract_type not in {"unknown", "non_contract"}:
             base.contract_type = part.contract_type
 
-        # Merge key term ExtractedFields
         for field_name in base.key_terms.model_fields:
             if field_name == "fees":
                 continue
@@ -156,7 +154,6 @@ def _merge_analyses(parts: list[ContractAnalysis]) -> ContractAnalysis:
             if cur.value == NOT_FOUND and nxt.value != NOT_FOUND:
                 setattr(base.key_terms, field_name, nxt)
 
-        # Merge fees (deduplicated by name + amount)
         seen_fees = {(f.name.lower(), f.amount.lower()) for f in base.key_terms.fees}
         for fee in part.key_terms.fees:
             key = (fee.name.lower(), fee.amount.lower())
@@ -164,26 +161,22 @@ def _merge_analyses(parts: list[ContractAnalysis]) -> ContractAnalysis:
                 base.key_terms.fees.append(FeeItem(**fee.model_dump()))
                 seen_fees.add(key)
 
-        # Merge vehicle fields
         for vfield in base.vehicle.model_fields:
             if getattr(base.vehicle, vfield) == NOT_FOUND and getattr(part.vehicle, vfield) != NOT_FOUND:
                 setattr(base.vehicle, vfield, getattr(part.vehicle, vfield))
 
-        # Merge risks
         seen_risks = {r.title.lower() for r in base.risks}
         for risk in part.risks:
             if risk.title.lower() not in seen_risks:
                 base.risks.append(RiskItem(**risk.model_dump()))
                 seen_risks.add(risk.title.lower())
 
-        # Merge negotiation points
         seen_neg = {n.topic.lower() for n in base.negotiation_points}
         for neg in part.negotiation_points:
             if neg.topic.lower() not in seen_neg:
                 base.negotiation_points.append(NegotiationPoint(**neg.model_dump()))
                 seen_neg.add(neg.topic.lower())
 
-        # Merge missing critical info
         seen_missing = {m.lower() for m in base.missing_critical_info}
         for item in part.missing_critical_info:
             if item.lower() not in seen_missing:
@@ -236,8 +229,6 @@ def _send_groq_request(
             ) from exc
         except BadRequestError as exc:
             if use_json_mode and "json_validate_failed" in str(exc):
-                # Retry once without Groq's strict server-side JSON validator so our
-                # own JSON parser + Pydantic validator + repair loop can handle it.
                 return _send_groq_request(client, model, messages, use_json_mode=False)
             raise LLMAnalysisError(f"Groq API error: {exc.message}") from exc
         except APIStatusError as exc:
@@ -272,7 +263,6 @@ def _call_groq_and_validate(client: Groq, model: str, user_prompt: str) -> Contr
         except (json.JSONDecodeError, ValidationError) as exc:
             last_error = str(exc)
             if attempt == 0:
-                # One focused repair pass without logging contract contents
                 messages = [
                     {"role": "system", "content": _SYSTEM_PROMPT},
                     {

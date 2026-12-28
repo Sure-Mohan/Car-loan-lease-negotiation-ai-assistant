@@ -6,7 +6,6 @@ import re
 
 import requests
 
-# Standard 17-char VIN alphabet excludes I, O, and Q.
 _VIN_CHARS = r"[A-HJ-NPR-Z0-9]{17}"
 
 _LABELED_VIN_RE = re.compile(
@@ -22,7 +21,6 @@ def is_valid_vin(candidate: str | None) -> bool:
     vin = candidate.strip().upper()
     if len(vin) != 17 or not re.fullmatch(_VIN_CHARS, vin):
         return False
-    # Reject strings that are all letters or all digits (very unlikely real VINs)
     if vin.isalpha() or vin.isdigit():
         return False
     return True
@@ -30,7 +28,6 @@ def is_valid_vin(candidate: str | None) -> bool:
 
 def extract_vin_from_text(text: str) -> str | None:
     """Extract a 17-char VIN without matching ordinary concatenated English words."""
-    # Prefer VINs appearing directly after a VIN label (tolerates OCR spaces/dashes)
     for match in _LABELED_VIN_RE.finditer(text):
         compact = re.sub(r"[\s\-]+", "", match.group(1)).upper()
         for i in range(max(0, len(compact) - 16)):
@@ -38,7 +35,6 @@ def extract_vin_from_text(text: str) -> str | None:
             if is_valid_vin(sub):
                 return sub
 
-    # Fallback: standalone 17-char alphanumeric token (must contain both letters and digits)
     for match in _TOKEN_VIN_RE.finditer(text.upper()):
         candidate = match.group(1)
         if is_valid_vin(candidate):

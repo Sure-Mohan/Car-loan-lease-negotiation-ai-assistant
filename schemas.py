@@ -55,7 +55,6 @@ class KeyTerms(BaseModel):
     penalties: ExtractedField = Field(default_factory=ExtractedField)
     early_termination: ExtractedField = Field(default_factory=ExtractedField)
     residual_value: ExtractedField = Field(default_factory=ExtractedField)
-    # Helpful secondary fields often needed in car lease/loan reviews
     total_of_payments: ExtractedField = Field(default_factory=ExtractedField)
     purchase_option_price: ExtractedField = Field(default_factory=ExtractedField)
     start_date: ExtractedField = Field(default_factory=ExtractedField)

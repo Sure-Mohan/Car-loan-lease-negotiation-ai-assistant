@@ -22,7 +22,6 @@ from ocr_utils import (
 from schemas import NOT_FOUND, AnalyzeResponse, ExtractionMeta
 from vin_utils import decode_vin, extract_vin_from_text, is_valid_vin
 
-# Keep logging minimal and never log contract contents, VINs, or API keys.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("contract_reviewer")
 
@@ -80,7 +79,7 @@ async def _read_upload_with_limit(file: UploadFile, max_bytes: int) -> bytes:
     """Read uploaded bytes strictly in memory while enforcing a hard size limit."""
     chunks: list[bytes] = []
     total = 0
-    chunk_size = 1024 * 1024  # 1 MB
+    chunk_size = 1024 * 1024
 
     while True:
         chunk = await file.read(chunk_size)
@@ -139,7 +138,6 @@ async def analyze_uploaded_contract(
     except LLMAnalysisError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    # Backfill VIN with label-aware regex only if LLM missed it
     vin: str | None = None
     if analysis.is_car_contract:
         llm_vin = analysis.vehicle.vin
@@ -151,7 +149,6 @@ async def analyze_uploaded_contract(
                 vin = fallback_vin
                 analysis.vehicle.vin = fallback_vin
 
-    # Optional external VIN lookup (only if explicitly enabled)
     vehicle_api_data: dict | None = None
     should_lookup = settings.enable_vin_lookup if lookup_vin is None else lookup_vin
     warnings = list(extraction.warnings) + list(llm_warnings)

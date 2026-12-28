@@ -315,7 +315,6 @@ class TestAPI(unittest.TestCase):
                 self.assertEqual(data["fairness"]["verdict"], "Not Applicable")
                 self.assertTrue(len(data["warnings"]) >= 1)
 
-        # Ensure no contract storage artifacts exist
         self.assertFalse((REPO_ROOT / "uploads").exists())
         self.assertFalse((REPO_ROOT / "test.db").exists())
 

@@ -10,7 +10,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
-# Let the project's .env override stale system-level environment variables (e.g. an old GROQ_API_KEY).
 load_dotenv(dotenv_path=ENV_PATH, override=True)
 
 DISCLAIMER_TEXT = (
@@ -31,7 +30,6 @@ def _detect_tesseract() -> str | None:
     if on_path:
         return on_path
 
-    # Common default installation locations
     candidates = [
         r"C:\Program Files\Tesseract-OCR\tesseract.exe",
         r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
