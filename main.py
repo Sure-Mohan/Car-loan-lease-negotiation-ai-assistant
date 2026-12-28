@@ -74,7 +74,6 @@ def health_check():
 
 
 async def _read_upload_with_limit(file: UploadFile, max_bytes: int) -> bytes:
-    """Read uploaded bytes strictly in memory while enforcing a hard size limit."""
     chunks: list[bytes] = []
     total = 0
     chunk_size = 1024 * 1024
@@ -100,7 +99,6 @@ async def analyze_uploaded_contract(
     file: UploadFile = File(...),
     lookup_vin: bool | None = Form(default=None),
 ):
-    """Extract text (with OCR fallback), run structured LLM review, and return JSON without storing anything."""
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     settings = load_settings()
 

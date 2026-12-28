@@ -17,19 +17,19 @@ OCR_RENDER_DPI = 250
 
 
 class ExtractionError(ValueError):
-    """Base error for document extraction failures."""
+    pass
 
 
 class UnsupportedFileError(ExtractionError):
-    """Raised when the uploaded file extension is not supported."""
+    pass
 
 
 class EmptyFileError(ExtractionError):
-    """Raised when a file or its extracted text is empty."""
+    pass
 
 
 class UnreadableFileError(ExtractionError):
-    """Raised when a file is corrupt, encrypted, or OCR is unavailable."""
+    pass
 
 
 @dataclass
@@ -53,7 +53,6 @@ def _configure_tesseract(settings: Settings) -> str:
 
 
 def _preprocess_for_ocr(img: Image.Image) -> Image.Image:
-    """Gentle preprocessing that keeps punctuation, symbols ($, %, ₹), and light text intact."""
     img = ImageOps.exif_transpose(img)
     gray = img.convert("L")
     gray = ImageOps.autocontrast(gray, cutoff=1)
@@ -219,7 +218,6 @@ def extract_text_from_bytes(
     filename: str,
     settings: Settings | None = None,
 ) -> ExtractionResult:
-    """Extract text strictly in memory without saving contract bytes to disk."""
     cfg = settings or load_settings()
     safe_name = os.path.basename(filename or "")
     ext = Path(safe_name).suffix.lower()
@@ -257,6 +255,5 @@ def extract_text_from_bytes(
 
 
 def extract_text(file_path: str, settings: Settings | None = None) -> str:
-    """Convenience wrapper for local file paths (used by tests/CLI)."""
     path = Path(file_path)
     return extract_text_from_bytes(path.read_bytes(), path.name, settings=settings).text

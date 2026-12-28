@@ -25,7 +25,6 @@ def is_valid_vin(candidate: str | None) -> bool:
 
 
 def extract_vin_from_text(text: str) -> str | None:
-    """Extract a 17-char VIN without matching ordinary concatenated English words."""
     for match in _LABELED_VIN_RE.finditer(text):
         compact = re.sub(r"[\s\-]+", "", match.group(1)).upper()
         for i in range(max(0, len(compact) - 16)):
@@ -42,7 +41,6 @@ def extract_vin_from_text(text: str) -> str | None:
 
 
 def decode_vin(vin: str, timeout: int = 10) -> dict:
-    """Look up vehicle metadata from the public NHTSA vPIC API (no contract text sent)."""
     if not is_valid_vin(vin):
         raise ValueError("Invalid 17-character VIN format.")
 

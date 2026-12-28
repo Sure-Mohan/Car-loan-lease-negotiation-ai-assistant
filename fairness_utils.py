@@ -31,7 +31,6 @@ def _parse_percent(raw: str | None) -> float | None:
 
 
 def evaluate_fairness(analysis: ContractAnalysis, full_text: str = "") -> FairnessResult:
-    """Score contract transparency and consumer protections across leases and loans."""
     if not analysis.is_car_contract or analysis.contract_type == "non_contract":
         return FairnessResult(score=0, verdict="Not Applicable", flags=[])
 
@@ -233,7 +232,6 @@ def evaluate_fairness(analysis: ContractAnalysis, full_text: str = "") -> Fairne
 
 
 def calculate_fairness(analysis_json: dict) -> dict:
-    """Backward-compatible wrapper accepting a dict matching the old or new shape."""
     try:
         analysis = ContractAnalysis.model_validate(analysis_json)
         res = evaluate_fairness(analysis)

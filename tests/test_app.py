@@ -27,7 +27,6 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 
 def _make_mock_groq_client(payload_sequence: list[str]):
-    """Build a minimal fake Groq client returning queued JSON strings."""
     calls = {"count": 0}
 
     def create(**kwargs):

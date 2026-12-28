@@ -23,15 +23,15 @@ CHUNK_OVERLAP_CHARS = 600
 
 
 class LLMError(RuntimeError):
-    """Base error for LLM analysis failures."""
+    pass
 
 
 class LLMConfigError(LLMError):
-    """Raised when GROQ_API_KEY is missing or invalid."""
+    pass
 
 
 class LLMAnalysisError(LLMError):
-    """Raised when the LLM call fails or returns invalid structured output."""
+    pass
 
 
 _SYSTEM_PROMPT = """You are an expert consumer auto-finance contract reviewer.
@@ -105,7 +105,6 @@ def _strip_json_fences(raw: str) -> str:
 
 
 def split_into_chunks(text: str, max_chars: int, max_chunks: int = MAX_CHUNKS) -> tuple[list[str], bool]:
-    """Split very long text cleanly on page/paragraph boundaries."""
     if len(text) <= max_chars:
         return [text], False
 
@@ -133,7 +132,6 @@ def split_into_chunks(text: str, max_chars: int, max_chunks: int = MAX_CHUNKS) -
 
 
 def _merge_analyses(parts: list[ContractAnalysis]) -> ContractAnalysis:
-    """Merge multi-chunk analyses, keeping first found values and deduplicating lists."""
     if len(parts) == 1:
         return parts[0]
 
@@ -204,7 +202,6 @@ def _send_groq_request(
     messages: list[dict],
     use_json_mode: bool = True,
 ):
-    """Send a Groq chat completion with backoff on 429 and fallback if json_validate_failed."""
     for rate_attempt in range(2):
         kwargs = {
             "model": model,
@@ -282,7 +279,6 @@ def analyze_contract(
     settings: Settings | None = None,
     client: Groq | None = None,
 ) -> tuple[ContractAnalysis, list[str], int, bool]:
-    """Analyze extracted contract text and return (ContractAnalysis, warnings, chunks_used, truncated)."""
     cfg = settings or load_settings()
     if client is None:
         if not cfg.groq_api_key or cfg.groq_api_key == "your_groq_api_key_here":
@@ -313,6 +309,5 @@ def analyze_contract(
 
 
 def analyze_lease(text: str) -> str:
-    """Backward-compatible wrapper returning validated JSON string."""
     analysis, _, _, _ = analyze_contract(text)
     return analysis.model_dump_json(indent=2)
