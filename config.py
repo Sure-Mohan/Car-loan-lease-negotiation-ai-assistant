@@ -84,6 +84,6 @@ def load_settings() -> Settings:
         tesseract_cmd=_detect_tesseract(),
         max_upload_mb=_get_int("MAX_UPLOAD_MB", 15, minimum=1),
         max_pdf_pages=_get_int("MAX_PDF_PAGES", 40, minimum=1),
-        max_contract_chars=_get_int("MAX_CONTRACT_CHARS", 48000, minimum=4000),
+        max_contract_chars=_get_int("MAX_CONTRACT_CHARS", 11000, minimum=4000),
         enable_vin_lookup=_get_bool("ENABLE_VIN_LOOKUP", False),
     )

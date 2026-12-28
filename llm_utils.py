@@ -4,15 +4,24 @@ from __future__ import annotations
 
 import json
 import re
+import time
 
-from groq import APIConnectionError, APIError, AuthenticationError, Groq, RateLimitError
+from groq import (
+    APIConnectionError,
+    APIError,
+    APIStatusError,
+    AuthenticationError,
+    BadRequestError,
+    Groq,
+    RateLimitError,
+)
 from pydantic import ValidationError
 
 from config import Settings, load_settings
 from schemas import NOT_FOUND, ContractAnalysis, FeeItem, NegotiationPoint, RiskItem
 
-MAX_CHUNKS = 3
-CHUNK_OVERLAP_CHARS = 800
+MAX_CHUNKS = 4
+CHUNK_OVERLAP_CHARS = 600
 
 
 class LLMError(RuntimeError):
@@ -53,54 +62,30 @@ STRICT RULES:
 
 _SCHEMA_EXAMPLE = """{
   "is_car_contract": true,
-  "contract_type": "lease | loan | rental | unknown | non_contract",
-  "plain_language_summary": "3-5 short plain-language sentences summarizing the deal, main costs, and biggest watch-outs.",
+  "contract_type": "lease|loan|rental|unknown|non_contract",
+  "plain_language_summary": "3-5 short sentences on the deal, costs, and watch-outs.",
   "key_terms": {
-    "monthly_payment": {"value": "exact amount or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "down_payment": {"value": "exact amount/cap cost reduction or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "interest_rate_or_apr": {"value": "APR/interest rate or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "money_factor": {"value": "money factor or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "duration": {"value": "e.g. 36 months or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "mileage_limit": {"value": "e.g. 12,000 miles/year or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "fees": [
-      {"name": "fee name", "amount": "exact amount or 'not found'", "source_clause": "verbatim quote or 'not found'"}
-    ],
-    "penalties": {"value": "late fees, excess wear/mileage penalties, default interest or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "early_termination": {"value": "early exit or prepayment terms/fees or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "residual_value": {"value": "residual/buyout value or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "total_of_payments": {"value": "total paid over term or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "purchase_option_price": {"value": "buyout/purchase option price or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "start_date": {"value": "start/effective date or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "end_date": {"value": "end/maturity date or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "lessor_or_lender": {"value": "name or 'not found'", "source_clause": "verbatim quote or 'not found'"},
-    "lessee_or_borrower": {"value": "name or 'not found'", "source_clause": "verbatim quote or 'not found'"}
+    "monthly_payment": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "down_payment": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "interest_rate_or_apr": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "money_factor": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "duration": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "mileage_limit": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "fees": [{"name": "fee", "amount": "or 'not found'", "source_clause": "quote or 'not found'"}],
+    "penalties": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "early_termination": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "residual_value": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "total_of_payments": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "purchase_option_price": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "start_date": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "end_date": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "lessor_or_lender": {"value": "or 'not found'", "source_clause": "quote or 'not found'"},
+    "lessee_or_borrower": {"value": "or 'not found'", "source_clause": "quote or 'not found'"}
   },
-  "vehicle": {
-    "make": "or 'not found'",
-    "model": "or 'not found'",
-    "year": "or 'not found'",
-    "color": "or 'not found'",
-    "vin": "exact 17-char VIN or 'not found'",
-    "registration_number": "or 'not found'"
-  },
-  "risks": [
-    {
-      "title": "short risk title",
-      "severity": "high | medium | low",
-      "reason": "plain-language explanation of the risk",
-      "source_clause": "verbatim quote or 'not found'"
-    }
-  ],
-  "negotiation_points": [
-    {
-      "topic": "short topic",
-      "priority": "high | medium | low",
-      "why": "why it is worth asking",
-      "suggested_wording": "polite copy-ready wording to send to the dealer/lender",
-      "source_clause": "verbatim quote or 'not found'"
-    }
-  ],
-  "missing_critical_info": ["list important terms missing or left blank"]
+  "vehicle": {"make": "or 'not found'", "model": "or 'not found'", "year": "or 'not found'", "color": "or 'not found'", "vin": "17-char or 'not found'", "registration_number": "or 'not found'"},
+  "risks": [{"title": "short label", "severity": "high|medium|low", "reason": "why risky", "source_clause": "quote or 'not found'"}],
+  "negotiation_points": [{"topic": "topic", "priority": "high|medium|low", "why": "why ask", "suggested_wording": "polite email wording", "source_clause": "quote or 'not found'"}],
+  "missing_critical_info": ["missing critical term"]
 }"""
 
 
@@ -208,6 +193,66 @@ def _merge_analyses(parts: list[ContractAnalysis]) -> ContractAnalysis:
     return base
 
 
+def _retry_after_seconds(exc: RateLimitError, default: float = 15.0) -> float:
+    try:
+        raw = exc.response.headers.get("retry-after")
+        if raw:
+            return min(65.0, max(2.0, float(raw)))
+    except Exception:
+        pass
+    msg = str(exc)
+    match = re.search(r"try again in\s+(\d+(?:\.\d+)?)\s*s", msg, re.IGNORECASE)
+    if match:
+        return min(65.0, max(2.0, float(match.group(1)) + 1.0))
+    return default
+
+
+def _send_groq_request(
+    client: Groq,
+    model: str,
+    messages: list[dict],
+    use_json_mode: bool = True,
+):
+    """Send a Groq chat completion with backoff on 429 and fallback if json_validate_failed."""
+    for rate_attempt in range(2):
+        kwargs = {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.0,
+            "timeout": 60.0,
+        }
+        if use_json_mode:
+            kwargs["response_format"] = {"type": "json_object"}
+        try:
+            return client.chat.completions.create(**kwargs)
+        except AuthenticationError as exc:
+            raise LLMConfigError("GROQ_API_KEY was rejected by Groq. Check your .env file.") from exc
+        except RateLimitError as exc:
+            if rate_attempt == 0:
+                time.sleep(_retry_after_seconds(exc))
+                continue
+            raise LLMAnalysisError(
+                "Groq API token rate limit reached. Please wait a minute and try again."
+            ) from exc
+        except BadRequestError as exc:
+            if use_json_mode and "json_validate_failed" in str(exc):
+                # Retry once without Groq's strict server-side JSON validator so our
+                # own JSON parser + Pydantic validator + repair loop can handle it.
+                return _send_groq_request(client, model, messages, use_json_mode=False)
+            raise LLMAnalysisError(f"Groq API error: {exc.message}") from exc
+        except APIStatusError as exc:
+            if exc.status_code == 413:
+                raise LLMAnalysisError(
+                    "This section is too large for the current Groq model token limit. "
+                    "Lower MAX_CONTRACT_CHARS in your .env file (e.g., 8000) and retry."
+                ) from exc
+            raise LLMAnalysisError(f"Groq API error: {exc.message}") from exc
+        except APIConnectionError as exc:
+            raise LLMAnalysisError("Could not connect to Groq API. Check your internet connection.") from exc
+        except APIError as exc:
+            raise LLMAnalysisError(f"Groq API error: {exc.message}") from exc
+
+
 def _call_groq_and_validate(client: Groq, model: str, user_prompt: str) -> ContractAnalysis:
     messages = [
         {"role": "system", "content": _SYSTEM_PROMPT},
@@ -216,22 +261,7 @@ def _call_groq_and_validate(client: Groq, model: str, user_prompt: str) -> Contr
 
     last_error: str | None = None
     for attempt in range(2):
-        try:
-            response = client.chat.completions.create(
-                model=model,
-                messages=messages,
-                temperature=0.0,
-                response_format={"type": "json_object"},
-                timeout=60.0,
-            )
-        except AuthenticationError as exc:
-            raise LLMConfigError("GROQ_API_KEY was rejected by Groq. Check your .env file.") from exc
-        except RateLimitError as exc:
-            raise LLMAnalysisError("Groq API rate limit reached. Please wait a moment and try again.") from exc
-        except APIConnectionError as exc:
-            raise LLMAnalysisError("Could not connect to Groq API. Check your internet connection.") from exc
-        except APIError as exc:
-            raise LLMAnalysisError(f"Groq API error: {exc.message}") from exc
+        response = _send_groq_request(client, model, messages, use_json_mode=(attempt == 0))
 
         raw = (response.choices[0].message.content or "").strip()
         cleaned = _strip_json_fences(raw)
