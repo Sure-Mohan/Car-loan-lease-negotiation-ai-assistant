@@ -1,5 +1,3 @@
-"""VIN extraction (label-aware, low false positive) and optional NHTSA vPIC lookup."""
-
 from __future__ import annotations
 
 import re

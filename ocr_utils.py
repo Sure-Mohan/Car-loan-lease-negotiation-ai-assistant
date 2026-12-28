@@ -1,5 +1,3 @@
-"""In-memory text extraction for PDFs (digital + scanned OCR), images, DOCX, and TXT."""
-
 from __future__ import annotations
 
 import io

@@ -1,5 +1,3 @@
-"""Deterministic rule-based fairness checks supplementing LLM risk analysis."""
-
 from __future__ import annotations
 
 import re

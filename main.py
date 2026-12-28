@@ -1,5 +1,3 @@
-"""Stateless, privacy-preserving FastAPI backend for the AI Car Lease/Loan Contract Reviewer."""
-
 from __future__ import annotations
 
 import logging

@@ -1,5 +1,3 @@
-"""Pydantic schemas for strict LLM JSON validation and API responses."""
-
 from __future__ import annotations
 
 from typing import Literal

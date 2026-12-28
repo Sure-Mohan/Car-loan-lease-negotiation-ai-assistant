@@ -1,5 +1,3 @@
-"""Structured Groq LLM contract analyzer with strict Pydantic validation and chunking."""
-
 from __future__ import annotations
 
 import json

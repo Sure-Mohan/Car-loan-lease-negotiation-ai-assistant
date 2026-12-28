@@ -1,10 +1,3 @@
-"""Automated tests for extraction, OCR, structured validation, fairness, privacy, and API endpoints.
-
-Works with both:
-  pytest
-  python -m unittest discover -s tests
-"""
-
 from __future__ import annotations
 
 import json

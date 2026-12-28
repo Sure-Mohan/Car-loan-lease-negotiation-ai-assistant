@@ -1,5 +1,3 @@
-"""Centralized environment-based configuration for the Contract Reviewer app."""
-
 from __future__ import annotations
 
 import os
