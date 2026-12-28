@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Car Lease &amp; Loan Contract Reviewer</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="disclaimer-bar" role="note" id="disclaimer-banner">
+    <strong>Not Legal or Financial Advice:</strong>
+    AI-generated review for informational purposes only. Verify every figure against your signed contract and consult a qualified attorney or financial advisor before signing.
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>Car Contract Reviewer</h1>
+          <p class="subtitle">AI-assisted review for auto leases &amp; loans</p>
+        </div>
+      </div>
+      <div class="status-group" id="health-status">
+        <span class="pill pill-muted">Checking status…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Upload view -->
+    <section id="upload-view" class="upload-section">
+      <div class="hero-copy">
+        <h2>Understand your car lease or loan before you sign</h2>
+        <p>
+          Upload a PDF (digital or scanned), photo, Word doc, or text file. Get key terms with exact
+          source clauses, hidden risks, a plain-language summary, and ready-to-send negotiation wording.
+        </p>
+      </div>
+
+      <div class="card upload-card">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload contract file">
+          <input id="file-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx" hidden />
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <p class="dropzone-title">Drop your contract here, or <span class="link-text">browse files</span></p>
+          <p class="dropzone-hint">Supports PDF (including scanned), PNG, JPG, WEBP, DOCX, TXT · Up to <span id="max-mb">15</span> MB</p>
+        </div>
+
+        <div id="selected-file-bar" class="selected-file hidden">
+          <div class="selected-file-info">
+            <span id="selected-filename" class="file-name"></span>
+            <span id="selected-filesize" class="file-size"></span>
+          </div>
+          <button id="clear-file-btn" type="button" class="btn btn-ghost btn-sm">Remove</button>
+        </div>
+
+        <div class="upload-options">
+          <label class="checkbox-label">
+            <input type="checkbox" id="vin-lookup-toggle" />
+            <span>Look up vehicle specs from VIN via NHTSA vPIC (sends only the 17-character VIN)</span>
+          </label>
+          <span class="privacy-tag">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            Processed in memory · Never stored
+          </span>
+        </div>
+
+        <div class="upload-actions">
+          <button id="analyze-btn" type="button" class="btn btn-primary btn-lg" disabled>
+            Analyze Contract
+          </button>
+        </div>
+
+        <div id="loading-panel" class="loading-panel hidden" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <div>
+            <p class="loading-title">Analyzing your contract…</p>
+            <p class="loading-sub">Extracting text (running OCR if scanned), checking clauses, and preparing negotiation help. This usually takes 10–30 seconds.</p>
+          </div>
+        </div>
+
+        <div id="error-banner" class="alert alert-error hidden" role="alert"></div>
+      </div>
+
+      <div class="feature-grid">
+        <div class="feature-item">
+          <h3>Grounded extraction</h3>
+          <p>Every term and risk cites the exact source clause. Anything absent is marked <strong>not found</strong>—never guessed.</p>
+        </div>
+        <div class="feature-item">
+          <h3>Risk &amp; trap detection</h3>
+          <p>Highlights high APR, hidden fees, harsh early exit penalties, mileage traps, repossession clauses, and missing protections.</p>
+        </div>
+        <div class="feature-item">
+          <h3>Negotiation wording</h3>
+          <p>Actionable talking points with polite, copy-ready phrasing you can email or read aloud to the dealer or lender.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results view -->
+    <section id="results-view" class="results-section hidden" aria-live="polite">
+      <div class="results-toolbar">
+        <button id="new-review-btn" type="button" class="btn btn-secondary">
+          &larr; Review another contract
+        </button>
+        <div class="toolbar-actions">
+          <button id="print-btn" type="button" class="btn btn-ghost">Print / Save PDF</button>
+        </div>
+      </div>
+
+      <div id="warnings-container" class="warnings-stack"></div>
+
+      <!-- Summary hero card -->
+      <div class="card summary-card">
+        <div class="summary-top">
+          <div>
+            <div class="badge-row" id="meta-badges"></div>
+            <h2 id="result-filename" class="result-title"></h2>
+          </div>
+          <div class="score-box" id="score-box">
+            <div class="score-number" id="fairness-score">—</div>
+            <div class="score-label">Fairness score</div>
+            <div class="score-verdict" id="fairness-verdict"></div>
+          </div>
+        </div>
+        <div class="summary-body">
+          <h3>Plain-language summary</h3>
+          <p id="plain-summary"></p>
+        </div>
+      </div>
+
+      <!-- Key terms -->
+      <section class="section-block" id="key-terms-section">
+        <div class="section-header">
+          <h2>Key terms</h2>
+          <p class="section-sub">Click <em>Source clause</em> on any item to inspect the exact contract quote.</p>
+        </div>
+        <div id="core-terms-grid" class="terms-grid"></div>
+
+        <details class="secondary-details" id="secondary-terms-wrap">
+          <summary>Additional contract details (parties, dates, totals, buyout)</summary>
+          <div id="secondary-terms-grid" class="terms-grid terms-grid-compact"></div>
+        </details>
+
+        <div id="fees-block" class="sub-card hidden">
+          <h3>Itemized fees</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Fee</th>
+                  <th>Amount</th>
+                  <th>Source clause</th>
+                </tr>
+              </thead>
+              <tbody id="fees-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vehicle details -->
+      <section class="section-block" id="vehicle-section">
+        <div class="section-header">
+          <h2>Vehicle details</h2>
+        </div>
+        <div class="card">
+          <div id="vehicle-grid" class="vehicle-grid"></div>
+          <div id="vin-api-block" class="vin-api-block hidden"></div>
+        </div>
+      </section>
+
+      <!-- Risky clauses -->
+      <section class="section-block" id="risks-section">
+        <div class="section-header">
+          <h2>Risky clauses &amp; hidden conditions</h2>
+          <p class="section-sub">Sorted from highest to lowest severity.</p>
+        </div>
+        <div id="risks-list" class="stack-list"></div>
+
+        <div id="fairness-flags-wrap" class="sub-card hidden">
+          <h3>Automated fairness checks</h3>
+          <div id="fairness-flags-list" class="stack-list"></div>
+        </div>
+
+        <div id="missing-info-wrap" class="sub-card hidden">
+          <h3>Missing critical information</h3>
+          <ul id="missing-info-list" class="bullet-list"></ul>
+        </div>
+      </section>
+
+      <!-- Negotiation points -->
+      <section class="section-block" id="negotiation-section">
+        <div class="section-header section-header-row">
+          <div>
+            <h2>Negotiation points &amp; suggested wording</h2>
+            <p class="section-sub">Copy individual talking points or draft a combined email.</p>
+          </div>
+          <button id="copy-all-btn" type="button" class="btn btn-secondary btn-sm hidden">
+            Copy full email draft
+          </button>
+        </div>
+        <div id="negotiation-list" class="stack-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p id="footer-disclaimer">
+        Not legal or financial advice. Contract contents are processed strictly in memory and are not logged or permanently stored.
+      </p>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

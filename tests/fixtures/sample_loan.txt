@@ -1,0 +1,40 @@
+RETAIL INSTALLMENT SALE CONTRACT / AUTO LOAN (SAMPLE - FAKE DATA)
+
+Agreement Date: April 15, 2026
+Lender / Creditor: Harborview Auto Finance Corp., 800 Demo Boulevard, Denver, CO 80202
+Borrower / Buyer: Casey Patel, 19 Fictional Pine Ave, Denver, CO 80203
+
+1. FINANCED VEHICLE
+Year: 2024   Make: Honda   Model: Civic Touring   Color: Blue
+VIN: 5YJSA1E26HF174920   Registration: TEST-991
+
+2. LOAN TERMS & TRUTH-IN-LENDING DISCLOSURES
+Amount Financed: $24,500.00
+Down Payment: $4,500.00
+Annual Percentage Rate (APR): 13.49%
+Duration / Number of Payments: 60 monthly payments
+Monthly Payment: $563.75 due on the 15th of each month starting May 15, 2026.
+Maturity Date: April 15, 2031
+Total of Payments: $33,825.00
+
+3. DEALER FEES AND ADD-ONS
+Documentation Fee: $495.00
+VIN Etching & Paint Protection Add-on (mandatory dealer package): $1,899.00
+GAP Waiver Fee: $895.00
+
+4. INSURANCE
+Borrower must maintain comprehensive and collision insurance naming Lender as lienholder/loss payee for the duration of the loan.
+
+5. PREPAYMENT AND EARLY TERMINATION
+If Borrower pays off the loan in full before the scheduled Maturity Date (April 15, 2031), Borrower shall pay a prepayment penalty equal to 2% of the remaining principal balance during the first 24 months.
+
+6. LATE PAYMENTS, DEFAULT, AND REPOSSESSION
+Late Fee: $35.00 if payment is not received within 10 days of the due date.
+Default Interest: Unpaid overdue amounts accrue interest at 18% per annum.
+Upon default, Lender may accelerate the entire unpaid balance and repossess the Vehicle without further notice, charging Borrower for towing, storage, and attorney fees.
+
+7. ARBITRATION
+All disputes shall be settled by binding individual arbitration; jury trial rights are waived.
+
+Signed:
+Lender: Harborview Auto Finance Corp.    Borrower: Casey Patel

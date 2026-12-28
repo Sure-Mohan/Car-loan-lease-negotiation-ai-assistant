@@ -1,156 +1,187 @@
-from fastapi import FastAPI, File, UploadFile
-import re
-import json
-import shutil
+"""Stateless, privacy-preserving FastAPI backend for the AI Car Lease/Loan Contract Reviewer."""
+
+from __future__ import annotations
+
+import logging
 import os
-from ocr_utils import extract_text
-from llm_utils import analyze_lease
-from fairness_utils import calculate_fairness
-from database import SessionLocal, engine
-from models import LeaseAnalysis
-from sqlalchemy.orm import Session
-from vin_utils import decode_vin
+from pathlib import Path
 
-# Create DB tables
-from database import Base
-Base.metadata.create_all(bind=engine)
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-app = FastAPI(title="Lease Document Analyzer API")
+from config import ALLOWED_EXTENSIONS, DISCLAIMER_TEXT, load_settings
+from fairness_utils import evaluate_fairness
+from llm_utils import LLMAnalysisError, LLMConfigError, analyze_contract
+from ocr_utils import (
+    EmptyFileError,
+    UnreadableFileError,
+    UnsupportedFileError,
+    extract_text_from_bytes,
+)
+from schemas import NOT_FOUND, AnalyzeResponse, ExtractionMeta
+from vin_utils import decode_vin, extract_vin_from_text, is_valid_vin
 
-UPLOAD_DIR = "uploads"
-os.makedirs(UPLOAD_DIR, exist_ok=True)
-LAST_UPLOADED_FILE = None
+# Keep logging minimal and never log contract contents, VINs, or API keys.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logger = logging.getLogger("contract_reviewer")
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+
+app = FastAPI(
+    title="AI Car Lease & Loan Contract Reviewer",
+    description="Upload a car lease or loan contract for structured term extraction, risk analysis, plain-language summary, and negotiation help. Contracts are processed in memory and never stored.",
+    version="2.0.0",
+)
+
+if STATIC_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
-def extract_vin_from_text(text: str):
-    """
-    Extract VIN even if OCR breaks it with spaces or newlines.
-    """
-    cleaned = text.replace(" ", "").replace("\n", "").upper()
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
-    # VIN pattern: exactly 17 characters, no I O Q
-    pattern = r"[A-HJ-NPR-Z0-9]{17}"
-    match = re.search(pattern, cleaned)
-    return match.group(0) if match else None
-
-
-# Dependency
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 @app.get("/")
-def root():
-    return {"message": "Lease Document Analyzer API is running"}
-
-@app.post("/upload/")
-async def upload_document(file: UploadFile = File(...)):
-    global LAST_UPLOADED_FILE
-
-    file_path = os.path.join(UPLOAD_DIR, file.filename)
-
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    LAST_UPLOADED_FILE = file.filename 
-
+def serve_home():
+    index_path = STATIC_DIR / "index.html"
+    if index_path.is_file():
+        return FileResponse(str(index_path))
     return {
-        "filename": file.filename,
-        "status": "uploaded successfully"
+        "message": "AI Car Lease & Loan Contract Reviewer API is running",
+        "disclaimer": DISCLAIMER_TEXT,
     }
 
-from fastapi import Depends
-from sqlalchemy.orm import Session
 
-@app.get("/analyze/")
-def analyze_document(db: Session = Depends(get_db)):
-    try:
-        global LAST_UPLOADED_FILE
-
-        if not LAST_UPLOADED_FILE:
-            return {"error": "No file uploaded yet. Please upload a file first."}
-
-        file_path = os.path.join(UPLOAD_DIR, LAST_UPLOADED_FILE)
-
-        if not os.path.exists(file_path):
-            return {"error": "Uploaded file not found on server."}
-
-        # CHECK IF FILE ALREADY EXISTS IN DATABASE
-        existing_record = db.query(LeaseAnalysis)\
-                            .filter(LeaseAnalysis.filename == LAST_UPLOADED_FILE)\
-                            .first()
-
-        # OCR
-        extracted_text = extract_text(file_path)
-
-        # LLM Analysis
-        raw_output = analyze_lease(extracted_text)
-        cleaned = re.sub(r"```json|```", "", raw_output).strip()
-        parsed_json = json.loads(cleaned)
-
-       # Extract VIN from LLM output
-        vehicle_section = parsed_json.get("vehicle_details", {})
-        vin = vehicle_section.get("vehicle_id_number")
-
-        # Fallback: Extract VIN directly from OCR text if LLM missed it
-        if not vin:
-            vin = extract_vin_from_text(extracted_text)
-
-        # Validate VIN length (must be exactly 17)
-        if vin and len(vin) != 17:
-            print("⚠️ Extracted value is not a valid VIN, ignoring:", vin)
-            vin = None
+@app.get("/api/health")
+def health_check():
+    settings = load_settings()
+    api_key_ready = bool(settings.groq_api_key and settings.groq_api_key != "your_groq_api_key_here")
+    return {
+        "status": "ok",
+        "llm_configured": api_key_ready,
+        "llm_model": settings.groq_model,
+        "ocr_available": bool(settings.tesseract_cmd),
+        "supported_extensions": sorted(ALLOWED_EXTENSIONS),
+        "max_upload_mb": settings.max_upload_mb,
+        "vin_lookup_default": settings.enable_vin_lookup,
+        "storage": "none (in-memory only)",
+        "disclaimer": DISCLAIMER_TEXT,
+    }
 
 
-        vehicle_api_data = None
+async def _read_upload_with_limit(file: UploadFile, max_bytes: int) -> bytes:
+    """Read uploaded bytes strictly in memory while enforcing a hard size limit."""
+    chunks: list[bytes] = []
+    total = 0
+    chunk_size = 1024 * 1024  # 1 MB
 
-        if vin:
-            try:
-                vehicle_api_data = decode_vin(vin)
-            except Exception as e:
-                vehicle_api_data = {"error": f"VIN decoding failed: {str(e)}"}
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds maximum allowed size of {max_bytes // (1024 * 1024)} MB.",
+            )
+        chunks.append(chunk)
 
-        # IF SAME FILE EXISTS WITH SAME VIN → RETURN STORED DATA
-        if existing_record and existing_record.vin == vin:
-            return {
-                "message": "Existing analysis with VIN data found",
-                "record_id": existing_record.id,
-                "filename": existing_record.filename,
-                "analysis_result": existing_record.analysis_result,
-                "fairness_analysis": existing_record.fairness_analysis,
-                "vehicle_api_data": existing_record.vehicle_api_data
-            }
+    return b"".join(chunks)
 
-        # Fairness / SLA Evaluation
-        fairness_result = calculate_fairness(parsed_json)
 
-        # STORE IN MYSQL
-        record = LeaseAnalysis(
-            filename=LAST_UPLOADED_FILE,
-            analysis_result=parsed_json,
-            fairness_analysis=fairness_result,
-            vin=vin,
-            vehicle_api_data=vehicle_api_data
+@app.post("/api/analyze", response_model=AnalyzeResponse)
+async def analyze_uploaded_contract(
+    response: Response,
+    file: UploadFile = File(...),
+    lookup_vin: bool | None = Form(default=None),
+):
+    """Extract text (with OCR fallback), run structured LLM review, and return JSON without storing anything."""
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    settings = load_settings()
+
+    safe_filename = os.path.basename(file.filename or "contract")
+    ext = Path(safe_filename).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        supported = ", ".join(sorted(ALLOWED_EXTENSIONS))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{ext or 'unknown'}'. Supported formats: {supported}.",
         )
 
-        db.add(record)
-        db.commit()
-        db.refresh(record)
+    data = await _read_upload_with_limit(file, settings.max_upload_bytes)
+    await file.close()
 
-        return {
-            "message": "SLA analysis completed and stored in database",
-            "record_id": record.id,
-            "filename": LAST_UPLOADED_FILE,
-            "analysis_result": parsed_json,
-            "fairness_analysis": fairness_result,
-            "vehicle_api_data": vehicle_api_data
-        }
+    try:
+        extraction = extract_text_from_bytes(data, safe_filename, settings=settings)
+    except UnsupportedFileError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except EmptyFileError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except UnreadableFileError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    except Exception as e:
-        return {
-            "error": "Processing failed",
-            "details": str(e)
-        }
+    logger.info("Extracted document text (method=%s, pages=%d, ocr_pages=%d)", extraction.method, extraction.page_count, extraction.ocr_pages)
+
+    try:
+        analysis, llm_warnings, chunks_used, llm_truncated = analyze_contract(
+            extraction.text, settings=settings
+        )
+    except LLMConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except LLMAnalysisError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    # Backfill VIN with label-aware regex only if LLM missed it
+    vin: str | None = None
+    if analysis.is_car_contract:
+        llm_vin = analysis.vehicle.vin
+        if llm_vin != NOT_FOUND and is_valid_vin(llm_vin):
+            vin = llm_vin.upper()
+        else:
+            fallback_vin = extract_vin_from_text(extraction.text)
+            if fallback_vin:
+                vin = fallback_vin
+                analysis.vehicle.vin = fallback_vin
+
+    # Optional external VIN lookup (only if explicitly enabled)
+    vehicle_api_data: dict | None = None
+    should_lookup = settings.enable_vin_lookup if lookup_vin is None else lookup_vin
+    warnings = list(extraction.warnings) + list(llm_warnings)
+    if should_lookup and vin and analysis.is_car_contract:
+        try:
+            vehicle_api_data = decode_vin(vin)
+        except Exception:
+            warnings.append("VIN lookup via NHTSA vPIC failed; continuing with contract data only.")
+
+    fairness = evaluate_fairness(analysis, full_text=extraction.text)
+
+    if not analysis.is_car_contract or analysis.contract_type == "non_contract":
+        warnings.append(
+            "This document does not appear to be a car lease, loan, or rental contract. "
+            "Please upload the full vehicle finance or lease agreement."
+        )
+
+    return AnalyzeResponse(
+        filename=safe_filename,
+        analysis=analysis,
+        fairness=fairness,
+        extraction=ExtractionMeta(
+            method=extraction.method,
+            page_count=extraction.page_count,
+            ocr_pages=extraction.ocr_pages,
+            char_count=len(extraction.text),
+            truncated=extraction.truncated or llm_truncated,
+            chunks_analyzed=chunks_used,
+        ),
+        vehicle_api_data=vehicle_api_data,
+        warnings=warnings,
+        disclaimer=DISCLAIMER_TEXT,
+    )
